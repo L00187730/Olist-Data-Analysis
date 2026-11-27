@@ -1,0 +1,5 @@
+orders <-read.csv(file.path(raw_dir,"olist_orders_dataset.csv"))
+paid_item <- read.csv(file.path(raw_dir,"olist_order_payments_dataset.csv"))
+ordered_item <- read.csv(file.path(raw_dir, "olist_order_items_dataset.csv"))
+customer_data <- read.csv(file.path(raw_dir,"olist_customers_dataset.csv"))
+products <- read.csv(file.path(raw_dir, "olist_products_dataset.csv"))

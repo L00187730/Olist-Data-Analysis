@@ -1,0 +1,203 @@
+---
+title: "Olist category stock priorities"
+subtitle: "ABC–XYZ analysis, January 2017 – August 2018"
+format:
+  dashboard:
+    orientation: rows
+    theme: cosmo
+    scrolling: true
+    embed-resources: true
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+
+```{r}
+#| label: setup
+library(tidyverse)
+peak_month <- ymd("2017-11-01")
+out_dir <- "../outputs"
+abc_xyz <- read_csv(file.path(out_dir, "abc_xyz.csv"), show_col_types = FALSE)
+monthly_category <- read_csv(file.path(out_dir, "monthly_category.csv"), show_col_types = FALSE)
+monthly_rev <- read_csv(file.path(out_dir, "monthly_revenue.csv"), show_col_types = FALSE)
+sensitivity <- read_csv(file.path(out_dir, "sensitivity_summary.csv"), show_col_types = FALSE)
+cat_summary <- read_csv(file.path(out_dir, "category_summary.csv"), show_col_types = FALSE)
+order_status_share <- read_csv(file.path(out_dir, "order_status_share.csv"), show_col_types = FALSE)
+
+net_revenue <- sum(monthly_rev$revenue)
+total_units <- sum(monthly_rev$units)
+peak_ratio <- monthly_rev$revenue[as.Date(monthly_rev$month) == peak_month]/
+  mean(monthly_rev$revenue[as.Date(monthly_rev$month) != peak_month])
+cancelled_share <- sum(order_status_share$share[order_status_share$order_status %in% c("canceled", "unavailable")])
+n_a <- sum(abc_xyz$abc == "A")
+n_ax <- sum(abc_xyz$class == "AX")
+```
+
+# Overview
+## Row {height=20%}
+```{r}
+#| content: valuebox
+#| title: "Net Revenue(delivered orders)"
+
+list(icon = "cash-coin", color = "primary", 
+     value = paste0("R$ ", format(round(net_revenue / 1e6,1), nsmall = 1), "m"))
+```
+
+```{r}
+#| content: valuebox
+#| title: "Units sold"
+
+list(icon = "box-seam", color = "primary",
+     value = format(total_units, big.mark = ","))
+```
+
+```{r}
+#| content: valuebox
+#| title: "A-class categories that are stable (AX)"
+
+list(icon = "check2-circle", color = "primary", value = paste0(n_ax, " of ", n_a))
+```
+
+```{r}
+#| content: valuebox
+#| title: "Black Friday month vs average month"
+
+list(icon = "graph-up-arrow", color = "primary", value = paste(round(peak_ratio, 1), "times"))
+```
+
+```{r}
+#| content: valuebox
+#| title: "Orders cancelled or unavailable"
+
+list(icon = "x-circle", color = "primary",
+     value = scales::percent(cancelled_share, accuracy = 0.1))
+```
+
+## Row {height=45%}
+
+```{r}
+#| title: "Monthly net revenue and units sold"
+monthly_rev |>
+  select(month, `Net revenue (R$)` = revenue, `Units sold` = units) |>
+  pivot_longer(-month) |>
+  ggplot(aes(month, value)) +
+  geom_line(linewidth = 1, colour = "#2c7fb8") +
+  geom_point(colour = "#2c7fb8") +
+  geom_vline(xintercept = as.POSIXct(peak_month), linetype = "dashed", colour = "grey50") +
+  facet_wrap(~ name, ncol = 1, scales = "free_y") +
+  scale_y_continuous(labels = scales::label_comma()) +
+  scale_x_datetime(date_breaks = "3 months", date_labels = "%b %Y") +
+  labs(x = NULL, y = NULL, caption = "Dashed line: November 2017 (Black Friday)")
+```
+
+
+```{r}
+#| title: "ABC-XYZ matrix: number of categories"
+abc_xyz |> count(abc, xyz) |>
+  complete(abc = c("A", "B", "C"), xyz = c("X", "Y", "Z"), fill = list(n = 0)) |>
+  ggplot(aes(xyz, fct_rev(abc), fill = n)) +
+  geom_tile(colour = "white", linewidth =1) +
+  geom_text(aes(label = n, colour = n > max(n)/2), size = 8) +
+  scale_fill_gradient(low = "#f0f0f0", high = "#08519c", guide = "none") +
+  scale_colour_manual(values = c("TRUE" = "white", "FALSE" = "grey20"), guide = "none" ) +
+  scale_x_discrete(labels = c(X = "X\nsteady", Y = "Y\nvariable", Z = "Z\nerratic")) +
+  scale_y_discrete(labels = c(A = "A\ntop80%", B = "B\nnext 15%", C = "C\nlast 5%")) +
+  labs(x = "Demand variability", y = "Share of revenue")+
+  theme(panel.grid = element_blank())
+```
+
+# Priority Categories
+## Row {height=55%}
+```{r}
+#| title: "A-class categories: revenue, units and stability"
+abc_xyz |>
+  filter(abc =="A") |>
+  arrange(xyz, desc(revenue)) |>
+  transmute(
+    Category = product_category_name,
+    Class = class,
+    `Net revenue (R$)` = scales::comma(revenue, accuracy = 1),
+    `Share of revenue` = scales::percent(revenue_share,accuracy= 0.1),
+    `Units sold` = total_units,
+    CV = round(cv, 2),
+    `Planning advice` = case_when(
+      xyz == "X" ~ "Plan from usual share; scale for growth and peak",
+      xyz == "Y" ~ "Monitor monthly; prepare extra stock before peaks",
+      TRUE ~ "Monitor separately; do not plan from averages"
+    )
+  ) |>
+  knitr::kable()
+```
+
+## Row {height=55%}
+```{r}
+#| title: "Monthly units of A-class categories that are not stable (Y or Z)"
+
+unstable <- abc_xyz |> filter(abc == "A", xyz != "X") |> pull(product_category_name)
+
+if(length(unstable) >0){
+  monthly_category |>
+    filter(product_category_name %in% unstable) |>
+    complete(product_category_name, month = unique(monthly_category$month), fill = list(revenue = 0, units = 0)) |>
+    ggplot(aes(month, units)) +
+    geom_line(colour = "orange", linewidth = 1) +
+    geom_point(colour = "orange") +
+    scale_x_datetime(date_breaks = "3 months", date_labels = "%b %Y") +
+    facet_wrap(~ product_category_name, scales = "free_y") +
+    labs(x = NULL, y = "Unit Sold", title = "pcs", caption = "Months with zero sales may reflect stock-outs rather than no demand")
+}else{
+  ggplot() + annotate("text", x = 0, y = 0,
+                      label = "All A-class categories are stable (X)", size = 6) +
+    theme_void()
+}
+```
+
+
+```{r}
+#| title: "Rank by revenue vs rank by units sold"
+top_n <- 20
+cat_summary |>
+  mutate(group = case_when(
+    rank_revenue <= top_n & rank_units <= top_n ~ "Top 20 on both",
+    rank_units <= top_n ~ "Top 20 by units only",
+    rank_revenue <= top_n ~ "Top 20 by revenue only",
+    TRUE ~ "Neither"
+  )) |>
+  ggplot(aes(rank_units, rank_revenue, colour = group)) +
+  geom_abline(colour = "grey60", linetype = "dashed") +
+  geom_point(size = 2.5) +
+  scale_x_reverse() +
+  scale_y_reverse() +
+  scale_colour_manual(values = c("Top 20 on both" = "#08519c",
+                                 "Top 20 by units only" = "#31a354",
+                                 "Top 20 by revenue only" = "#d95f0e")) +
+  labs(x = "Rank by units sold", y = "Rank by net revenue", colour = NULL) +
+  theme(legend.position = "bottom")
+```
+
+# Robustness
+## Row {height=55%}
+
+```{r}
+#| title: "Sensitivity checks: categories changing class"
+sensitivity |>
+  transmute(
+    Check = check,
+    `Categories that change class` = categories_changed,
+    `Of which A class` = a_class_changed 
+  ) |>
+  knitr::kable()
+```
+
+```{r}
+#| title: "Order status, January 2017 to August 2018"
+
+order_status_share |>
+  ggplot(aes(share, fct_reorder(order_status, share))) +
+  geom_col(fill = "#2c7fb8") +
+  geom_text(aes(labels = scales::percent(share, accuracy = 0.1)), hjust = -0.1, size =4) +
+  scale_x_continuous(labels = scales::percent, expand = expansion(mult = c(0, 0.15))) +
+  labs(x = "Share of orders", y=NULL)
+```
