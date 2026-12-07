@@ -79,7 +79,10 @@ list(icon = "x-circle", color = "primary",
 
 ```{r}
 #| title: "Monthly net revenue and units sold"
-monthly_rev |>
+
+library(plotly)
+
+p <- monthly_rev |>
   select(month, `Net revenue (R$)` = revenue, `Units sold` = units) |>
   pivot_longer(-month) |>
   ggplot(aes(month, value)) +
@@ -89,7 +92,9 @@ monthly_rev |>
   facet_wrap(~ name, ncol = 1, scales = "free_y") +
   scale_y_continuous(labels = scales::label_comma()) +
   scale_x_datetime(date_breaks = "3 months", date_labels = "%b %Y") +
-  labs(x = NULL, y = NULL, caption = "Dashed line: November 2017 (Black Friday)")
+  labs(x = NULL, y = NULL)
+
+ggplotly(p)
 ```
 
 
@@ -137,44 +142,61 @@ abc_xyz |>
 
 unstable <- abc_xyz |> filter(abc == "A", xyz != "X") |> pull(product_category_name)
 
-if(length(unstable) >0){
-  monthly_category |>
+if (length(unstable) > 0) {
+  p <- monthly_category |>
     filter(product_category_name %in% unstable) |>
-    complete(product_category_name, month = unique(monthly_category$month), fill = list(revenue = 0, units = 0)) |>
+    complete(product_category_name, month = unique(monthly_category$month),
+             fill = list(revenue = 0, units = 0)) |>
     ggplot(aes(month, units)) +
     geom_line(colour = "orange", linewidth = 1) +
     geom_point(colour = "orange") +
     scale_x_datetime(date_breaks = "3 months", date_labels = "%b %Y") +
     facet_wrap(~ product_category_name, scales = "free_y") +
-    labs(x = NULL, y = "Unit Sold", title = "pcs", caption = "Months with zero sales may reflect stock-outs rather than no demand")
-}else{
-  ggplot() + annotate("text", x = 0, y = 0,
-                      label = "All A-class categories are stable (X)", size = 6) +
+    labs(x = NULL, y = "Units sold")
+} else {
+  p <- ggplot() +
+    annotate("text", x = 0, y = 0, label = "All A-class categories are stable (X)", size = 6) +
     theme_void()
 }
+
+ggplotly(p) |>
+  layout(annotations = list(list(
+    text = "Months with zero sales may reflect stock-outs rather than no demand",
+    x = 0, y = -0.15, xref = "paper", yref = "paper",
+    xanchor = "left", showarrow = FALSE, font = list(size = 11, color = "grey"))))
 ```
 
 
 ```{r}
 #| title: "Rank by revenue vs rank by units sold"
+
 top_n <- 20
-cat_summary |>
+
+p <- cat_summary |>
   mutate(group = case_when(
-    rank_revenue <= top_n & rank_units <= top_n ~ "Top 20 on both",
-    rank_units <= top_n ~ "Top 20 by units only",
-    rank_revenue <= top_n ~ "Top 20 by revenue only",
-    TRUE ~ "Neither"
-  )) |>
-  ggplot(aes(rank_units, rank_revenue, colour = group)) +
+           rank_revenue <= top_n & rank_units <= top_n ~ "Top 20 on both",
+           rank_units   <= top_n                        ~ "Top 20 by units only",
+           rank_revenue <= top_n                        ~ "Top 20 by revenue only",
+           TRUE                                         ~ "Neither"),
+         hover = paste0(product_category_name,
+                        "<br>Revenue rank: ", rank_revenue,
+                        "<br>Units rank: ", rank_units,
+                        "<br>Avg price: R$ ", round(avg_price, 2))) |>
+  ggplot(aes(rank_units, rank_revenue, colour = group, text = hover)) +
   geom_abline(colour = "grey60", linetype = "dashed") +
   geom_point(size = 2.5) +
   scale_x_reverse() +
   scale_y_reverse() +
-  scale_colour_manual(values = c("Top 20 on both" = "#08519c",
-                                 "Top 20 by units only" = "#31a354",
-                                 "Top 20 by revenue only" = "#d95f0e")) +
-  labs(x = "Rank by units sold", y = "Rank by net revenue", colour = NULL) +
-  theme(legend.position = "bottom")
+  scale_colour_manual(values = c("Top 20 on both"         = "#08519c",
+                                 "Top 20 by units only"   = "#31a354",
+                                 "Top 20 by revenue only" = "#d95f0e",
+                                 "Neither"                = "grey75")) +
+  labs(x = "Rank by units sold (1 = most units)",
+       y = "Rank by net revenue (1 = most revenue)", colour = NULL) +
+  theme_minimal()
+
+ggplotly(p, tooltip = "text") |>
+  layout(legend = list(orientation = "h", x = 0, y = -0.2))
 ```
 
 # Robustness

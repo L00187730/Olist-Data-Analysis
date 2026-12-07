@@ -120,4 +120,21 @@ write_csv(sensitivity_changes, file.path(out_dir, "sensitivity_changes.csv"))
 write_csv(sensitivity_summary, file.path(out_dir, "sensitivity_summary.csv"))
 write_csv(monthly_dplyr,       file.path(out_dir, "monthly_category.csv"))
 
-  
+# Which categories changed, and from what to what
+read_csv(file.path(out_dir, "sensitivity_changes.csv"), show_col_types = FALSE) |>
+  filter(check %in% c("Large orders excluded", "Including cancelled orders"))
+
+# Size of the check
+large_cut             
+length(big_orders)
+
+# Revenue share of the changed categories, before and after
+changed <- read_csv(file.path(out_dir, "sensitivity_changes.csv"), show_col_types = FALSE) |>
+  filter(check == "Large orders excluded") |>
+  pull(product_category_name)
+
+full_join(
+  abc_xyz |> select(product_category_name, share_main = revenue_share, class_main = class),
+  s_large |> select(product_category_name, share_no_large = revenue_share, class_no_large = class),
+  by = "product_category_name") |>
+  filter(product_category_name %in% changed)

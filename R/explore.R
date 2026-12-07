@@ -43,10 +43,39 @@ category_summary |>
        title = paste("Top", top_n, "product categories by net revenue"))
 save_plot("top_categories_revenue.png", height = 6)
 
+#kpi
+kpi <- df |>
+  group_by(product_category_name) |>
+  summarise(net_revenue = sum(price), units = n(), .groups = "drop") |>
+  mutate(revenue_share = net_revenue / sum(net_revenue) * 100) |>
+  arrange(desc(revenue_share))
+
+sum(kpi$net_revenue)                         
+head(kpi, 5)                                 
+sum(cumsum(kpi$revenue_share) <= 80)      
+write_csv(kpi, file.path(out_dir, "kpi_revenue_share.csv"))
+
+kpi_plot <- kpi |>
+  mutate(cum_share = cumsum(revenue_share),
+         class = if_else(cum_share <= 80, "A-class (first 80% of revenue)", "Other")) |>
+  slice_head(n = 20)
+
+ggplot(kpi_plot, aes(revenue_share, fct_reorder(product_category_name, revenue_share), fill = class)) +
+  geom_col() +
+  geom_text(aes(label = paste0(round(revenue_share, 1), "%")), hjust = -0.15, size = 3.2) +
+  scale_fill_manual(values = c("A-class (first 80% of revenue)" = "#2c7fb8", "Other" = "grey75")) +
+  scale_x_continuous(expand = expansion(mult = c(0, 0.12))) +
+  labs(x = "Share of net revenue (%)", y = NULL, fill = NULL,
+       title = "Share of net revenue by product category (top 20)",
+       subtitle = "Delivered orders, January 2017 - August 2018") +
+  theme_minimal() +
+  theme(legend.position = "top", panel.grid.major.y = element_blank())
+save_plot("kpi_revenue_share.png", width = 8, height = 6)
+
 # Monthly revenue and the Black Friday peak
 monthly_revenue <- df |>
   group_by(month) |>
-  summarise(revenue = sum(price), units = n(), .groups = "drop") |>
+  summarise(revenue = round(sum(price),2), units = n(), .groups = "drop") |>
   mutate(year = year(month), month_num = month(month))
 
 ggplot(monthly_revenue, aes(month_num, revenue, colour = factor(year),group = year)) +
@@ -57,6 +86,14 @@ ggplot(monthly_revenue, aes(month_num, revenue, colour = factor(year),group = ye
   labs(x = "Month", y = "Net revenue (R$)", colour = "Year",
        title = "Monthly net revenue, 2017 vs 2018")
 save_plot("monthly_revenue_by_year.png")
+
+ggplot(monthly_revenue, aes(month_num, units, colour = factor(year),group = year)) +
+  geom_line(linewidth = 1) +
+  geom_point() +
+  scale_x_continuous(breaks = 1:12) +
+  labs(x = "Month", y = "Units", colour = "Year",
+       title = "Monthly units, 2017 vs 2018")
+save_plot("monthly_units_by_year.png")
 
 peak_revenue <- monthly_revenue$revenue[as.Date(monthly_revenue$month) == peak_month]
 other_mean <- mean(monthly_revenue$revenue[as.Date(monthly_revenue$month) != peak_month])
@@ -99,23 +136,43 @@ units_only <- setdiff(top_units, top_revenue)
 cat("In top", top_n, "by revenue only:", length(revenue_only), "\n")
 cat("In top", top_n, "by units only:  ", length(units_only), "\n")
 
+print(revenue_only)
+print(units_only)
+
+revenue_unit_only <- tibble(
+  Revenue_Only = revenue_only,
+  Unit_Only = units_only
+)
+
+write_csv(revenue_unit_only, file.path(out_dir,"revenue_unit_only.csv"))
+
 category_summary |>
   filter(product_category_name %in% c(revenue_only, units_only)) |>
   arrange(rank_revenue)
-ggplot(category_summary, aes(rank_units, rank_revenue))+
-  geom_point() +
-  geom_abline(linetype = "dashed") +
-  geom_vline(xintercept = top_n + 0.5, colour = "grey60") +
-  geom_hline(yintercept = top_n + 0.5, colour = "grey60") +
-  scale_x_reverse() + scale_y_reverse() +
-  labs(x = "Rank by units sold", y = "Rank by net revenue",
-       title = "Category rank by revenue vs by units sold")
+
+category_summary |>
+  mutate(group = case_when(
+    rank_revenue <= top_n & rank_units <= top_n ~ "Top 20 on both",
+    rank_units <= top_n ~ "Top 20 by units only",
+    rank_revenue <= top_n ~ "Top 20 by revenue only",
+    TRUE ~ "Neither"
+  )) |>
+  ggplot(aes(rank_units, rank_revenue, colour = group)) +
+  geom_abline(colour = "grey60", linetype = "dashed") +
+  geom_point(size = 2.5) +
+  scale_x_reverse() +
+  scale_y_reverse() +
+  scale_colour_manual(values = c("Top 20 on both" = "#08519c",
+                                 "Top 20 by units only" = "#31a354",
+                                 "Top 20 by revenue only" = "#d95f0e")) +
+  labs(x = "Rank by units sold", y = "Rank by net revenue", colour = NULL) +
+  theme(legend.position = "bottom")
 save_plot("rank_revenue_vs_units.png", width = 7, height = 6)
 
 # Cancellations: share of orders by status
 order_status_share <- orders |>
   mutate(ts = ymd_hms(order_purchase_timestamp)) |>
-  filter(order_purchase_timestamp >= start_date, order_purchase_timestamp < end_date) |>
+  filter(ts >= start_date, ts < end_date) |>
   count(order_status) |>
   mutate(share = n / sum(n)) |>
   arrange(desc(n))
