@@ -79,8 +79,8 @@ No step involves randomness, so no random seed is needed.
 
 ## Logs
 
-- Cleaning log: `outputs/cleaning_log.csv`, written by `R/clean.R` on every run
-- Decision log: `decision_log.md` in the project root
+- Cleaning and decision log: `cleaning_and_decision_log.md` in the project root
+- Row counts for each cleaning step: `outputs/cleaning_log.csv`, written by `R/clean.R` on every run
 
 ## Report
 
