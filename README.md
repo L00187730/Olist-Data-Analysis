@@ -30,9 +30,9 @@ unzip all CSV files into `data/raw/`.
    install.packages("renv")
    renv::restore()
    ```
-   Main packages: tidyverse 2.0.0, DBI 1.3.0, duckdb 2.0.1, quarto 1.5.1.
+   Main packages: tidyverse 2.0.0, DBI 1.3.0, duckdb 2.0.1, quarto 1.5.1, plotly 4.12.1.
 3. Install Quarto (<https://quarto.org>) if it is not already included with RStudio.
-   It is needed to render the dashboard and the report.
+   It is needed to render the dashboard.
 
 ## Running the pipeline
 
@@ -72,16 +72,12 @@ No step involves randomness, so no random seed is needed.
 ## Expected outputs
 
 - `data/processed/olist_items_clean.csv`: cleaned data, one row per item sold in a delivered order
-- `outputs/cleaning_log.csv`: each cleaning step, rows after it and the reason
+- `outputs/cleaning_log.csv`: each cleaning step, rows before and after it, rows removed and the reason.
 - `outputs/*.png`: figures used in the report and dashboard
 - `outputs/*.csv`: KPI, ABC–XYZ classes, monthly series, SQL result and sensitivity checks
 - `report/dashboard.html`: the dashboard
 
 ## Logs
 
-- Cleaning log: `outputs/cleaning_log.csv`, written by `R/clean.R` on every run
-- Decision log: `decision_log.md` in the project root
-
-## Report
-
-The technical report source is in `report/`.
+- Cleaning and decision log: `cleaning_and_decision_log.md` in the project root
+- Row counts for each cleaning step: `outputs/cleaning_log.csv`, written by `R/clean.R` on every run
