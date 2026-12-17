@@ -32,6 +32,12 @@ items_all <- items_dedup |>
   mutate(product_category_name = coalesce(na_if(product_category_name, ""), "other")) |>
   log_step("Fill missing categories with 'other'",
            paste0(n_missing_cat, " items had no category; labelled 'other' so their revenue stays in the total")) |>
+  left_join(trans, by = "product_category_name") |>
+  mutate(product_category_name = coalesce(product_category_name_english,
+                                          product_category_name)) |>
+  select(-product_category_name_english) |>
+  log_step("Translate category names to English",
+           "Joined Olist's translation table; untranslated categories keep their Portuguese name") |>
   mutate(ts    = ymd_hms(order_purchase_timestamp),
          month = floor_date(ts, "month")) |>
   filter(ts >= start_date, ts < end_date) |>

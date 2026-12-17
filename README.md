@@ -16,11 +16,9 @@ Olist (2018) *Brazilian E-Commerce Public Dataset by Olist*, Kaggle:
 <https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce>.
 Licence: CC BY-NC-SA 4.0. The data are anonymised and contain no personal data.
 
-The raw files are stored unchanged in `data/raw/`. The pipeline uses three of them:
-`olist_orders_dataset.csv`, `olist_order_items_dataset.csv` and
-`olist_products_dataset.csv`. The other files are kept as downloaded but are not used.
-To obtain the data yourself, download the dataset from the Kaggle link above and
-unzip all CSV files into `data/raw/`.
+The raw files are stored unchanged in `data/raw/`. The pipeline uses four of them:
+`olist_orders_dataset.csv`, `olist_order_items_dataset.csv`, `olist_products_dataset.csv` and `product_category_name_translation.csv`. The other files are kept as downloaded but are not used.
+To obtain the data yourself, download the dataset from the Kaggle link above and unzip all CSV files into `data/raw/`.
 
 ## Setup
 
@@ -47,7 +45,7 @@ This runs the scripts in order and renders the dashboard:
 | Script | What it does |
 |---|---|
 | `R/load.R` | Reads the raw tables |
-| `R/clean.R` | Joins items, orders and products; cleans; writes the cleaning log; runs assertions (`stopifnot()`) |
+| `R/clean.R` | Joins items, orders and products; translates category names to English; cleans; writes the cleaning log; runs assertions (`stopifnot()`) |
 | `R/explore.R` | Exploration: orders by month, price distribution, top categories, KPI, monthly revenue, leading categories, revenue vs units, order status |
 | `R/sql.R` | Runs `sql/monthly_category.sql` in duckdb and checks it against the R results |
 | `R/abc_xyz.R` | ABC–XYZ classification and sensitivity checks |

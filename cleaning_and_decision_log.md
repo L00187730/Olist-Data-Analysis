@@ -6,10 +6,11 @@ Row counts come from `outputs/cleaning_log.csv`, which `R/clean.R` writes on eve
 
 | Step | Rows before | Rows after | Rows removed | Decision and reason | Alternative considered |
 |---|---|---|---|---|---|
-| Read order items (with orders and products) | — | 112,650 | — | Use order items as the unit (one row = one item sold), because units and revenue come from items | Use orders as the unit |
+| Read order items (with orders, products and the category translation table) | — | 112,650 | — | Use order items as the unit (one row = one item sold), because units and revenue come from items | Use orders as the unit |
 | Join items to orders and products | 112,650 | 112,650 | 0 | Adds each item's order status, purchase date and category. | Merge all tables, including payments and customers |
 | Remove duplicate items | 112,650 | 112,650 | 0 | `order_id` + `order_item_id` identifies one item sold; no duplicates found | — |
 | Label missing categories "other" | 112,650 | 112,650 | 0 | Items with no category are kept and labelled (1,535 of them in the final delivered data), so their revenue stays in the total | Drop items with no category |
+| Translate category names to English | 112,650 | 112,650 | 0 | Joined Olist's translation table so charts and tables show readable English names; categories without a translation keep their Portuguese name | Keep the Portuguese names |
 | Keep January 2017 – August 2018 | 112,650 | 112,279 | 371 | Orders before 2017 and after August 2018 are very few (see `outputs/orders_full_range.png`), so those months would distort monthly variability | Use the full date range (Sep 2016 – Oct 2018) |
 | Keep delivered orders | 112,279 | 109,880 | 2,399 | Net revenue counts completed sales only; cancelled, unavailable and unfinished orders are excluded | Include all order statuses (tested as a sensitivity check) |
 | Validate with `stopifnot()` | 109,880 | 109,880 | 0 | Pipeline stops if there are duplicate items, missing categories, non-positive prices, dates outside the period, missing months or non-delivered orders | — |
