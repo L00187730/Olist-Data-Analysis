@@ -78,6 +78,7 @@ if(length(az) > 0){
 #(a) raw units instead of share(does growth look like variablility)
 s_raw <- classify(df, "units", cv_x, cv_y, min_units)
 
+# (b) without unusually large orders
 order_value <- df |> group_by(order_id) |> summarise(value =sum(price), .groups = "drop")
 large_cut <- quantile(order_value$value, large_order_q)
 big_orders <- order_value |> filter(value > large_cut) |> pull(order_id)
